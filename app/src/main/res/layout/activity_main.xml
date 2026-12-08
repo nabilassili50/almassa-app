@@ -105,6 +105,44 @@
 
         </LinearLayout>
 
+        <!-- حاوية النافذة المنبثقة: تُستخدم لفتح روابط window.open() (كمواقع الإعلانات)
+             في نافذة منفصلة فوق صفحة المهمة، بينما تبقى صفحة المهمة (ومعها العداد) تعمل في الخلفية. -->
+        <FrameLayout
+            android:id="@+id/popupContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/white"
+            android:visibility="gone">
+
+            <WebView
+                android:id="@+id/popupWebView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="48dp" />
+
+            <ProgressBar
+                android:id="@+id/popupProgressBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="48dp"
+                android:indeterminate="false"
+                android:max="100"
+                android:progressTint="@color/brand_accent"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/popupCloseButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_gravity="top"
+                android:background="@color/brand_primary"
+                android:text="✕  إغلاق هذه النافذة والعودة للمهمة"
+                android:textColor="@color/white"
+                android:textSize="13sp" />
+
+        </FrameLayout>
+
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
     <com.google.android.material.navigation.NavigationView

@@ -48,6 +48,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toolbar: Toolbar
     private lateinit var offlineView: android.widget.LinearLayout
 
+    // نافذة منبثقة لفتح روابط window.open() (مواقع الإعلانات) دون إغلاق صفحة المهمة الأصلية
+    private lateinit var popupContainer: android.widget.FrameLayout
+    private var popupWebView: WebView? = null
+    private lateinit var popupProgressBar: ProgressBar
+    private lateinit var popupCloseButton: android.widget.Button
+
     private val startUrl = "https://almassa.free.nf/"
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -98,6 +104,10 @@ class MainActivity : AppCompatActivity() {
         drawerLayout = findViewById(R.id.drawerLayout)
         navView = findViewById(R.id.navView)
         toolbar = findViewById(R.id.toolbar)
+        popupContainer = findViewById(R.id.popupContainer)
+        popupProgressBar = findViewById(R.id.popupProgressBar)
+        popupCloseButton = findViewById(R.id.popupCloseButton)
+        popupCloseButton.setOnClickListener { closePopup() }
 
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(true)
@@ -130,7 +140,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         onBackPressedDispatcher.addCallback(this) {
-            if (drawerLayout.isDrawerOpen(androidx.core.view.GravityCompat.START)) {
+            if (popupContainer.visibility == android.view.View.VISIBLE) {
+                if (popupWebView?.canGoBack() == true) popupWebView?.goBack() else closePopup()
+            } else if (drawerLayout.isDrawerOpen(androidx.core.view.GravityCompat.START)) {
                 drawerLayout.closeDrawer(androidx.core.view.GravityCompat.START)
             } else if (webView.canGoBack()) {
                 webView.goBack()
@@ -189,10 +201,13 @@ class MainActivity : AppCompatActivity() {
         s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         s.mediaPlaybackRequiresUserGesture = false
         s.userAgentString = s.userAgentString + " AlmassaApp/1.0"
+        // لدعم روابط window.open() (مثل مواقع الإعلانات التي يجب أن تفتح في نافذة منفصلة
+        // بينما تبقى صفحة المهمة الأصلية ومعها العداد تعمل في الخلفية)
+        s.setSupportMultipleWindows(true)
+        s.javaScriptCanOpenWindowsAutomatically = true
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
-        webView.addJavascriptInterface(DebugBridge(), "AndroidDebug")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -265,6 +280,25 @@ class MainActivity : AppCompatActivity() {
                 }
                 return true
             }
+
+            // يُستدعى عند window.open() في صفحة الموقع (مثل روابط مواقع الإعلانات التي
+            // يجب أن تفتح في نافذة منفصلة حتى تبقى صفحة المهمة الأصلية ومعها العداد تعمل)
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message
+            ): Boolean {
+                val popup = createPopupWebView()
+                val transport = resultMsg.obj as WebView.WebViewTransport
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView) {
+                closePopup()
+            }
         }
 
         webView.setDownloadListener { url, _, _, mimeType, _ ->
@@ -283,6 +317,66 @@ class MainActivity : AppCompatActivity() {
 
         swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
         swipeRefresh.setOnRefreshListener { webView.reload() }
+    }
+
+    /**
+     * ننشئ WebView جديداً للنافذة المنبثقة (popup) ونعرضها فوق صفحة المهمة الأصلية،
+     * حتى تبقى صفحة المهمة (ومعها أي عداد زمني) تعمل في الخلفية بدون انقطاع.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createPopupWebView(): WebView {
+        closePopup() // أغلقي أي نافذة منبثقة سابقة أولاً
+        val popup = WebView(this)
+        val s = popup.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.databaseEnabled = true
+        s.loadWithOverviewMode = true
+        s.useWideViewPort = true
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.userAgentString = webView.settings.userAgentString
+
+        popup.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val scheme = request.url.scheme ?: ""
+                if (scheme == "http" || scheme == "https") return false
+                return try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); true } catch (e: Exception) { true }
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                popupProgressBar.visibility = android.view.View.GONE
+            }
+        }
+        popup.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                popupProgressBar.progress = newProgress
+                popupProgressBar.visibility = if (newProgress in 1..99) android.view.View.VISIBLE else android.view.View.GONE
+            }
+            override fun onCloseWindow(window: WebView) {
+                closePopup()
+            }
+        }
+
+        popupWebView = popup
+        popupContainer.addView(
+            popup,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply { topMargin = resources.getDimensionPixelSize(R.dimen.popup_top_margin) }
+        )
+        popupContainer.visibility = android.view.View.VISIBLE
+        return popup
+    }
+
+    private fun closePopup() {
+        popupWebView?.let { pw ->
+            pw.stopLoading()
+            popupContainer.removeView(pw)
+            pw.destroy()
+        }
+        popupWebView = null
+        popupContainer.visibility = android.view.View.GONE
     }
 
     /**
@@ -334,33 +428,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * جسر تشخيصي مؤقت: يعرض أي رسالة تصل من JavaScript كـ Toast على الشاشة،
-     * حتى نرى بالضبط أين تتوقف عملية تسجيل الإشعارات (مؤقت للتصحيح فقط).
-     */
-    inner class DebugBridge {
-        @android.webkit.JavascriptInterface
-        fun log(msg: String) {
-            runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
-        }
-    }
-
-    /**
      * نأخذ توكن إشعارات Firebase الخاص بهذا الجهاز ونرسله لموقعك (عبر fetch داخل نفس
      * صفحة الموقع المفتوحة، حتى تُستخدم تلقائياً جلسة تسجيل الدخول الحالية/الكوكيز)
      * ليربطه الموقع بحسابك، فيصلك إشعار عند حدث يخصّك.
      */
     private fun registerFcmTokenWithServer() {
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            if (!task.isSuccessful) {
-                Toast.makeText(
-                    this,
-                    "فشل جلب توكن Firebase: " + (task.exception?.message ?: "سبب غير معروف"),
-                    Toast.LENGTH_LONG
-                ).show()
-                return@addOnCompleteListener
-            }
+            if (!task.isSuccessful) return@addOnCompleteListener
             val token = task.result ?: return@addOnCompleteListener
-            Toast.makeText(this, "تم جلب توكن Firebase بنجاح", Toast.LENGTH_SHORT).show()
             sendFcmTokenToServer(token)
         }
     }
@@ -375,14 +450,8 @@ class MainActivity : AppCompatActivity() {
                         credentials: 'same-origin',
                         headers: {'Content-Type': 'application/json'},
                         body: ${JSONObject.quote(payload)}
-                    }).then(function(r){ return r.text(); }).then(function(t){
-                        try { AndroidDebug.log('رد الخادم: ' + t); } catch(e2) {}
-                    }).catch(function(e){
-                        try { AndroidDebug.log('خطأ في الاتصال: ' + e); } catch(e2) {}
                     });
-                } catch(e) {
-                    try { AndroidDebug.log('خطأ JS: ' + e); } catch(e2) {}
-                }
+                } catch(e) {}
             })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
@@ -494,6 +563,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        closePopup()
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.destroy()
         super.onDestroy()
