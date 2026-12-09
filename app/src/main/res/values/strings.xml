@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">الماسة التونسية</string>
+    <string name="site_url">https://almassa.free.nf</string>
+    <string name="site_host">almassa.free.nf</string>
+    <string name="offline_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="offline_desc">تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="exit_confirm">اضغط مرة أخرى للخروج</string>
+    <string name="permission_needed">يحتاج التطبيق إذن الكاميرا لرفع صورة الإثبات</string>
+</resources>
