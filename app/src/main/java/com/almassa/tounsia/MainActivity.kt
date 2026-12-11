@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     private var popupWebView: WebView? = null
     private lateinit var popupProgressBar: ProgressBar
     private lateinit var popupCloseButton: android.widget.Button
+    private var popupCountdownTimer: android.os.CountDownTimer? = null
+    private val popupCloseDefaultText = "✕  إغلاق هذه النافذة والعودة للمهمة"
 
     private val startUrl = "https://almassa.free.nf/"
 
@@ -208,6 +210,15 @@ class MainActivity : AppCompatActivity() {
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+
+        // جسر JS↔Kotlin: تُخبرنا صفحة الموقع بمدة عدّاد مهمة الزيارة لحظة فتح النافذة
+        // المنبثقة، فنعرض عداداً تنازلياً حياً على شريط الإغلاق نفسه
+        webView.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun startTimer(seconds: Int) {
+                runOnUiThread { startPopupCountdown(seconds) }
+            }
+        }, "AlmassaPopup")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -376,6 +387,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun closePopup() {
+        popupCountdownTimer?.cancel()
+        popupCountdownTimer = null
+        popupCloseButton.text = popupCloseDefaultText
         popupWebView?.let { pw ->
             pw.stopLoading()
             popupContainer.removeView(pw)
@@ -383,6 +397,24 @@ class MainActivity : AppCompatActivity() {
         }
         popupWebView = null
         popupContainer.visibility = android.view.View.GONE
+        // نُخبر صفحة الموقع أن النافذة المنبثقة أُغلقت حتى يُحتسب الوقت الذي قضاه
+        // المستخدم فيها (كأنه عاد من تبويب آخر) ضمن عدّاد المهمة الأصلي
+        webView.evaluateJavascript("if (window.__setAlmassaHidden) window.__setAlmassaHidden(false);", null)
+    }
+
+    /** يعرض عداداً تنازلياً حياً فوق شريط إغلاق النافذة المنبثقة، بالتزامن مع مدة مهمة الزيارة */
+    private fun startPopupCountdown(totalSeconds: Int) {
+        popupCountdownTimer?.cancel()
+        popupCloseButton.text = "$popupCloseDefaultText — متبقي $totalSeconds ثانية"
+        popupCountdownTimer = object : android.os.CountDownTimer(totalSeconds * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val left = (millisUntilFinished / 1000L) + 1
+                popupCloseButton.text = "$popupCloseDefaultText — متبقي $left ثانية"
+            }
+            override fun onFinish() {
+                popupCloseButton.text = "✕  انتهى الوقت — أغلقي واضغطي «تحقق»"
+            }
+        }.start()
     }
 
     /**
@@ -429,12 +461,30 @@ class MainActivity : AppCompatActivity() {
                 try {
                     if (window.__almassaAdPopupBound) return;
                     window.__almassaAdPopupBound = true;
+
+                    // نخدع صفحة الموقع لتظن أنها أصبحت غير ظاهرة (كأن المستخدم فتح تبويباً
+                    // آخر)، حتى يستمر عدّاد "المتبقي" الخاص بها في الحساب بشكل صحيح وهو
+                    // خلف النافذة المنبثقة التي نعرضها داخل نفس التطبيق.
+                    var fakeHidden = false;
+                    try {
+                        Object.defineProperty(document, 'hidden', { get: function(){ return fakeHidden; }, configurable: true });
+                        Object.defineProperty(document, 'visibilityState', { get: function(){ return fakeHidden ? 'hidden' : 'visible'; }, configurable: true });
+                    } catch(e) {}
+                    window.__setAlmassaHidden = function(v){
+                        fakeHidden = !!v;
+                        try { document.dispatchEvent(new Event('visibilitychange')); } catch(e) {}
+                    };
+
                     document.addEventListener('click', function(e){
                         var a = e.target && e.target.closest ? e.target.closest('a.vk-open') : null;
                         if (!a) return;
                         var href = a.getAttribute('href');
                         if (!href) return;
                         e.preventDefault();
+                        var item = a.closest('.vk-item');
+                        var dur = item ? (parseInt(item.getAttribute('data-dur'), 10) || 0) : 0;
+                        window.__setAlmassaHidden(true);
+                        if (typeof AlmassaPopup !== 'undefined' && dur > 0) { try { AlmassaPopup.startTimer(dur); } catch(e) {} }
                         window.open(href, '_blank');
                     }, true);
                 } catch(e) {}
@@ -597,6 +647,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        popupCountdownTimer?.cancel()
         closePopup()
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.destroy()
