@@ -209,14 +209,6 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
-        // تشخيص مؤقت: رسائل Toast لمعرفة أين تتوقف سلسلة فتح النافذة المنبثقة بالضبط
-        webView.addJavascriptInterface(object {
-            @android.webkit.JavascriptInterface
-            fun log(msg: String) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "DEBUG: $msg", Toast.LENGTH_LONG).show() }
-            }
-        }, "AndroidDebug")
-
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -298,7 +290,6 @@ class MainActivity : AppCompatActivity() {
                 isUserGesture: Boolean,
                 resultMsg: android.os.Message
             ): Boolean {
-                Toast.makeText(this@MainActivity, "DEBUG: onCreateWindow استُدعيت", Toast.LENGTH_LONG).show()
                 val popup = createPopupWebView()
                 val transport = resultMsg.obj as WebView.WebViewTransport
                 transport.webView = popup
@@ -368,13 +359,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         popupWebView = popup
+        // نضيفها في المؤخرة (index 0) حتى تبقى فوقها شريط الإغلاق وشريط التحميل ظاهرين دائماً
+        // (الإضافة العادية addView تضعها كآخر طبقة فتُخفي عناصر التحكم خلف محتوى الإعلان)
         popupContainer.addView(
             popup,
+            0,
             android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             ).apply { topMargin = resources.getDimensionPixelSize(R.dimen.popup_top_margin) }
         )
+        popupProgressBar.bringToFront()
+        popupCloseButton.bringToFront()
         popupContainer.visibility = android.view.View.VISIBLE
         return popup
     }
@@ -431,13 +427,11 @@ class MainActivity : AppCompatActivity() {
         val js = """
             (function(){
                 try {
-                    if (typeof AndroidDebug !== 'undefined') AndroidDebug.log('forceAdLinksThroughPopup حُقن في الصفحة، عدد روابط vk-open: ' + document.querySelectorAll('a.vk-open').length);
                     if (window.__almassaAdPopupBound) return;
                     window.__almassaAdPopupBound = true;
                     document.addEventListener('click', function(e){
                         var a = e.target && e.target.closest ? e.target.closest('a.vk-open') : null;
                         if (!a) return;
-                        if (typeof AndroidDebug !== 'undefined') AndroidDebug.log('ضُغط على رابط افتح، استدعاء window.open');
                         var href = a.getAttribute('href');
                         if (!href) return;
                         e.preventDefault();
