@@ -343,24 +343,9 @@ class MainActivity : AppCompatActivity() {
                 if (scheme == "http" || scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); true } catch (e: Exception) { true }
             }
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                Toast.makeText(this@MainActivity, "DEBUG popup: بدأ التحميل", Toast.LENGTH_SHORT).show()
-            }
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
-                Toast.makeText(this@MainActivity, "DEBUG popup: انتهى التحميل", Toast.LENGTH_SHORT).show()
                 popupProgressBar.visibility = android.view.View.GONE
-            }
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: WebResourceError
-            ) {
-                super.onReceivedError(view, request, error)
-                if (request.isForMainFrame) {
-                    Toast.makeText(this@MainActivity, "DEBUG popup خطأ: " + error.description, Toast.LENGTH_LONG).show()
-                }
             }
         }
         popup.webChromeClient = object : WebChromeClient() {
@@ -374,23 +359,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         popupWebView = popup
-        try {
-            // نضيفها في المؤخرة (index 0) حتى تبقى فوقها شريط الإغلاق وشريط التحميل ظاهرين دائماً
-            // (الإضافة العادية addView تضعها كآخر طبقة فتُخفي عناصر التحكم خلف محتوى الإعلان)
-            popupContainer.addView(
-                popup,
-                0,
-                android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                ).apply { topMargin = resources.getDimensionPixelSize(R.dimen.popup_top_margin) }
-            )
-            popupProgressBar.bringToFront()
-            popupCloseButton.bringToFront()
-            popupContainer.visibility = android.view.View.VISIBLE
-        } catch (e: Exception) {
-            Toast.makeText(this, "DEBUG خطأ إنشاء النافذة: " + e.message, Toast.LENGTH_LONG).show()
-        }
+        // نضيفها في المؤخرة (index 0) حتى تبقى فوقها شريط الإغلاق وشريط التحميل ظاهرين دائماً
+        // (الإضافة العادية addView تضعها كآخر طبقة فتُخفي عناصر التحكم خلف محتوى الإعلان)
+        popupContainer.addView(
+            popup,
+            0,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply { topMargin = resources.getDimensionPixelSize(R.dimen.popup_top_margin) }
+        )
+        popupProgressBar.bringToFront()
+        popupCloseButton.bringToFront()
+        popupContainer.visibility = android.view.View.VISIBLE
         return popup
     }
 
