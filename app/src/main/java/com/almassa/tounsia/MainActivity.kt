@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         drawerToggle.syncState()
 
         navView.setNavigationItemSelectedListener { item -> onNavItemSelected(item) }
+        showAppVersionInNavHeader()
 
         findViewById<android.widget.Button>(R.id.retryButton).setOnClickListener {
             offlineView.visibility = android.view.View.GONE
@@ -155,6 +156,17 @@ class MainActivity : AppCompatActivity() {
             } else {
                 finish()
             }
+        }
+    }
+
+    /** يعرض رقم إصدار التطبيق الحالي في رأس القائمة الجانبية، لمعرفة أي نسخة مثبّتة فعلياً */
+    private fun showAppVersionInNavHeader() {
+        try {
+            val versionName = packageManager.getPackageInfo(packageName, 0).versionName
+            navView.getHeaderView(0)?.findViewById<android.widget.TextView>(R.id.navAppVersion)?.text =
+                "الإصدار $versionName"
+        } catch (e: Exception) {
+            // لا شيء
         }
     }
 
