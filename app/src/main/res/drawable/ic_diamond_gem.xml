@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ماسة مُفصَّحة (أربع أوجه بدرجات لون مختلفة) لإعطاء إحساس عمق ثلاثي الأبعاد عند تدويرها -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- الوجه العلوي الأيسر: أفتح درجة (ينعكس عليه الضوء) -->
+    <path
+        android:pathData="M50,6 L8,44 L50,44 Z"
+        android:fillColor="#F4DD8B" />
+
+    <!-- الوجه العلوي الأيمن: درجة متوسطة -->
+    <path
+        android:pathData="M50,6 L92,44 L50,44 Z"
+        android:fillColor="#D4AF37" />
+
+    <!-- الوجه السفلي الأيسر: أغمق درجة (في الظل) -->
+    <path
+        android:pathData="M8,44 L50,44 L50,96 Z"
+        android:fillColor="#A67E22" />
+
+    <!-- الوجه السفلي الأيمن: درجة متوسطة-غامقة -->
+    <path
+        android:pathData="M92,44 L50,44 L50,96 Z"
+        android:fillColor="#C19A30" />
+
+    <!-- خطوط حدّ الأوجه -->
+    <path
+        android:pathData="M50,6 L8,44 L50,96 L92,44 Z M8,44 L92,44 M50,6 L50,96"
+        android:strokeColor="#7A5A14"
+        android:strokeWidth="1.3"
+        android:fillColor="#00000000" />
+
+    <!-- بريق لامع -->
+    <path
+        android:pathData="M63,18 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.9" />
+
+</vector>
