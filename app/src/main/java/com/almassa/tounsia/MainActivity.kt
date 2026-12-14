@@ -230,6 +230,10 @@ class MainActivity : AppCompatActivity() {
             fun startTimer(seconds: Int) {
                 runOnUiThread { startPopupCountdown(seconds) }
             }
+            @android.webkit.JavascriptInterface
+            fun debugDur(msg: String) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "DEBUG dur: $msg", Toast.LENGTH_LONG).show() }
+            }
         }, "AlmassaPopup")
 
         webView.webViewClient = object : WebViewClient() {
@@ -495,6 +499,7 @@ class MainActivity : AppCompatActivity() {
                         e.preventDefault();
                         var item = a.closest('.vk-item');
                         var dur = item ? (parseInt(item.getAttribute('data-dur'), 10) || 0) : 0;
+                        if (typeof AlmassaPopup !== 'undefined') { try { AlmassaPopup.debugDur('item=' + (item ? 'found' : 'NULL') + ' raw=' + (item ? item.getAttribute('data-dur') : 'n/a') + ' dur=' + dur); } catch(e) {} }
                         window.__setAlmassaHidden(true);
                         if (typeof AlmassaPopup !== 'undefined' && dur > 0) { try { AlmassaPopup.startTimer(dur); } catch(e) {} }
                         window.open(href, '_blank');
