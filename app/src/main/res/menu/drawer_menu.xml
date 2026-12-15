@@ -24,6 +24,10 @@
         <item android:id="@+id/nav_referral" android:title="🤝 الإحالة" />
     </group>
 
+    <group android:id="@+id/group_admin">
+        <item android:id="@+id/nav_admin" android:title="⚙️ لوحة الإدارة" />
+    </group>
+
     <group android:id="@+id/group_info">
         <item android:id="@+id/nav_services" android:title="📦 خدماتنا" />
         <item android:id="@+id/nav_payouts" android:title="💳 المدفوعات" />

@@ -187,6 +187,7 @@ class MainActivity : AppCompatActivity() {
             R.id.nav_messages -> "messages"
             R.id.nav_tickets -> "tickets"
             R.id.nav_referral -> "referral"
+            R.id.nav_admin -> "admin"
             R.id.nav_services -> "services"
             R.id.nav_payouts -> "payouts"
             R.id.nav_news -> "news"
@@ -219,6 +220,11 @@ class MainActivity : AppCompatActivity() {
         // بينما تبقى صفحة المهمة الأصلية ومعها العداد تعمل في الخلفية)
         s.setSupportMultipleWindows(true)
         s.javaScriptCanOpenWindowsAutomatically = true
+        // تشديد أمني: لا حاجة للوصول لملفات الجهاز من داخل الصفحات المعروضة
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        s.allowFileAccessFromFileURLs = false
+        s.allowUniversalAccessFromFileURLs = false
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
@@ -228,6 +234,10 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
             fun startTimer(seconds: Int) {
+                // تشديد أمني: نتجاهل أي استدعاء لا يأتي من نطاق الموقع الرسمي نفسه،
+                // تحسباً لأي صفحة خارجية (إعلان مثلاً) تحاول استدعاء هذا الجسر
+                val host = try { android.net.Uri.parse(webView.url).host } catch (e: Exception) { null }
+                if (host != "almassa.free.nf") return
                 runOnUiThread { startPopupCountdown(seconds) }
             }
         }, "AlmassaPopup")
